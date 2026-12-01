@@ -21,4 +21,4 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/omarkhattab146/hello-gh-pck:1.0.0
+          tags: ghcr.io/omarkhattab146/hello-gh-pck:2.0.0
