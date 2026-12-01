@@ -8,5 +8,5 @@ test("package entry point prints a greeting", () => {
     encoding: "utf8",
   });
 
-  assert.equal(output, "Hello, World!\n");
+  assert.equal(output, "Hello, World2!\n");
 });
