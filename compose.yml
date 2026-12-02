@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/omarkhattab146/hello-gh-pck:2.0.0
+    image: ghcr.io/omarkhattab146/hello-gh-pck:2.0.2@sha256:dead518e0047759094d709ef6ebae3d277b3d26d8df77da49605a83907256e3c
     ports:
       - "8000:8000"
     environment:
@@ -15,7 +15,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16-alpine
+    image:  postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
