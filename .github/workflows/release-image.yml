@@ -18,7 +18,10 @@ jobs:
       - run: npm test
 
   push-image:
-    needs: test                           # NEW 2: wait for the tests
+
+    needs: test
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -75,3 +78,63 @@ jobs:
         run: |
           cosign verify --key cosign.pub --insecure-ignore-tlog=true \
             ghcr.io/omarkhattab146/hello-gh-pck@${{ steps.build.outputs.digest }}
+
+  kit:
+    needs: push-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      APP_IMAGE: ghcr.io/omarkhattab146/hello-gh-pck@${{ needs.push-image.outputs.digest }}
+      KIT_IMAGE: ghcr.io/omarkhattab146/hello-gh-kit:${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: sigstore/cosign-installer@v4.1.2
+        with:
+          cosign-release: v3.1.3
+
+      - name: Fill the kit
+        run: |
+          mkdir kitout
+          sed "s#__APP_IMAGE__#${APP_IMAGE}#" kit/compose.template.yml > kitout/compose.yml
+          cp .env.example cosign.pub kitout/
+          cat > kitout/kit.json <<EOF
+          {
+            "version": "${{ github.ref_name }}",
+            "sourceCommit": "${{ github.sha }}",
+            "app": "${APP_IMAGE}"
+          }
+          EOF
+
+      - name: Seal the kit files
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          for f in kit.json compose.yml; do
+            cosign sign-blob --yes --key env://COSIGN_PRIVATE_KEY \
+              --use-signing-config=false --tlog-upload=false \
+              --bundle "kitout/$f.sigstore.json" "kitout/$f"
+          done
+
+      - name: Check the seals
+        run: |
+          for f in kit.json compose.yml; do
+            cosign verify-blob --key cosign.pub --insecure-ignore-tlog=true \
+              --bundle "kitout/$f.sigstore.json" "kitout/$f"
+          done
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the kit as a box of files
+        run: |
+          printf 'FROM scratch\nCOPY . /\n' > Dockerfile.kit
+          docker build -f Dockerfile.kit -t "$KIT_IMAGE" kitout
+          docker push "$KIT_IMAGE"
+          echo "Kit: $KIT_IMAGE" >> "$GITHUB_STEP_SUMMARY" 
