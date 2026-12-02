@@ -1,23 +1,24 @@
 services:
   app:
-    build: .
+    image: ghcr.io/omarkhattab146/hello-gh-pck:2.0.0
     ports:
       - "8000:8000"
     environment:
-      ORCHADEMY_MESSAGE: hello gh pck
+      ORCHADEMY_MESSAGE: ${ORCHADEMY_MESSAGE:-hello gh pck}
       PGHOST: db
       PGUSER: app
-      PGPASSWORD: test-password
+      PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: app
     depends_on:
       db:
         condition: service_healthy
+    restart: unless-stopped
 
   db:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: app
-      POSTGRES_PASSWORD: test-password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: app
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -26,6 +27,7 @@ services:
       interval: 2s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
 volumes:
   pgdata:
