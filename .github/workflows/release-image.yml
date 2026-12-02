@@ -5,20 +5,53 @@ on:
     types: [published]
 
 jobs:
+  test:                                   # NEW 1: quality control first
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+
   push-image:
+    needs: test                           # NEW 2: wait for the tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v6
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build for the scan (not pushed)   # NEW 3
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: hello-gh-pck:scan
+
+      - name: Scan gate                          # NEW 4
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.1 image --severity HIGH,CRITICAL --exit-code 1 hello-gh-pck:scan
+
+      - uses: docker/login-action@v3             # same as before
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+
+      - name: Push
+        id: build                                # NEW 5a: give the step a name
+        uses: docker/build-push-action@v6        # same as before
         with:
           context: .
           push: true
           tags: ghcr.io/omarkhattab146/hello-gh-pck:${{ github.ref_name }}
+
+      - name: Show the digest                    # NEW 5b
+        run: echo "Image digest: ${{ steps.build.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
