@@ -54,4 +54,5 @@ jobs:
           tags: ghcr.io/omarkhattab146/hello-gh-pck:${{ github.ref_name }}
 
       - name: Show the digest                    # NEW 5b
-        run: echo "Image digest: ${{ steps.build.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Image digest: ${{ steps.build.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
